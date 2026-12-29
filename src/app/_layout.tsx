@@ -1,18 +1,31 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
+import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
+import { Stack } from 'expo-router/stack';
+import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'react-native';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { colors } from '@/theme/colors';
 
-SplashScreen.preventAutoHideAsync();
-
-export default function TabLayout() {
+export default function RootLayout() {
   const colorScheme = useColorScheme();
+
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
+      <StatusBar style="auto" />
+      <Stack
+        screenOptions={{
+          headerTransparent: true,
+          headerShadowVisible: false,
+          headerLargeTitleShadowVisible: false,
+          headerLargeStyle: { backgroundColor: 'transparent' },
+          headerTitleStyle: { color: colors.label },
+          headerLargeTitleEnabled: true,
+          headerBlurEffect: 'none',
+          headerBackButtonDisplayMode: 'minimal',
+          contentStyle: { backgroundColor: colors.systemGroupedBackground },
+        }}
+      >
+        <Stack.Screen name="index" options={{ title: 'Моите лекари' }} />
+      </Stack>
     </ThemeProvider>
   );
 }

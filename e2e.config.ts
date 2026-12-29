@@ -11,6 +11,7 @@ export default {
       }),
       app: {
         bundleId: 'com.medly.app',
+        linkBase: 'medly://',
       },
     },
   ],
