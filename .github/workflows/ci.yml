@@ -1,0 +1,137 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Lint & Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+  unit:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test -- --watchAll=false --ci
+
+  e2e-ios:
+    name: E2E Tests (iOS)
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Expo generates ios/ (CNG): expo run:ios prebuilds it, installs pods, and builds without a simulator.
+      - name: Build iOS simulator app
+        run: npx expo run:ios --configuration Release --device generic --no-bundler --output build/ios
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.agent-device/apple-runner/derived
+          key: agent-device-runner-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Boot simulator and install app
+        env:
+          IOS_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-26-5
+          IOS_DEVICE_NAME: iPhone 17 Pro
+        run: |
+          set -euo pipefail
+          DEVICES_JSON=$(xcrun simctl list devices available -j)
+          UDID=$(echo "$DEVICES_JSON" | jq -r --arg rt "$IOS_RUNTIME" --arg name "$IOS_DEVICE_NAME" \
+            '.devices[$rt][]? | select(.name == $name) | .udid' | head -n 1)
+
+          if [ -z "$UDID" ]; then
+            echo "Pinned runtime $IOS_RUNTIME not found; selecting newest available iOS runtime..."
+            UDID=$(echo "$DEVICES_JSON" | jq -r --arg name "$IOS_DEVICE_NAME" '
+              [.devices | to_entries[] | select(.key | startswith("com.apple.CoreSimulator.SimRuntime.iOS-"))]
+              | sort_by(.key) | reverse[]
+              | .value[] | select(.name == $name) | .udid
+            ' | head -n 1)
+          fi
+
+          if [ -z "$UDID" ]; then
+            UDID=$(echo "$DEVICES_JSON" | jq -r '
+              [.devices | to_entries[] | select(.key | startswith("com.apple.CoreSimulator.SimRuntime.iOS-"))]
+              | sort_by(.key) | reverse[]
+              | .value[] | select(.name | startswith("iPhone")) | .udid
+            ' | head -n 1)
+          fi
+
+          if [ -z "$UDID" ]; then
+            echo "::error::No available iOS simulator found"
+            xcrun simctl list runtimes
+            exit 1
+          fi
+
+          echo "Using simulator UDID: $UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID"
+
+          APP=$(find build/ios -maxdepth 5 -name '*.app' -type d | head -n 1)
+          if [ -z "$APP" ]; then
+            echo "::error::No .app found under build/ios"
+            exit 1
+          fi
+          echo "Installing $APP"
+          xcrun simctl install "$UDID" "$APP"
+          echo "E2E_DEVICE=$UDID" >> "$GITHUB_ENV"
+
+      - name: Run e2e tests
+        run: npx e2e run --target ios --device "$E2E_DEVICE" --workers 1 --reporter list,junit
+
+      - name: Upload e2e report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-ios
+          path: |
+            .e2e/report.json
+            .e2e/junit.xml
+            .e2e/results
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
