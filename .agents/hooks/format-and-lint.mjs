@@ -18,6 +18,7 @@ const PRETTIER_EXTS = new Set([
   '.md',
 ]);
 const ESLINT_EXTS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']);
+const TYPECHECK_EXTS = new Set(['.ts', '.tsx']);
 const IGNORED_DIRS = new Set([
   'node_modules',
   '.expo',
@@ -104,6 +105,8 @@ function main() {
     }
   }
 
+  const issues = [];
+
   if (ESLINT_EXTS.has(ext)) {
     const eslintBin = path.join(projectRoot, 'node_modules', '.bin', 'eslint');
     if (fs.existsSync(eslintBin)) {
@@ -117,12 +120,34 @@ function main() {
         const stdout = typeof err?.stdout === 'string' ? err.stdout : '';
         const stderr = typeof err?.stderr === 'string' ? err.stderr : '';
         const combinedOutput = [stdout, stderr].filter(Boolean).join('\n').trim();
-        respond({
-          overwriteResult: `File saved and auto-formatted, but ESLint reported issues in ${relPath}:\n${combinedOutput}`,
-        });
-        return;
+        issues.push(`ESLint reported issues in ${relPath}:\n${combinedOutput}`);
       }
     }
+  }
+
+  if (TYPECHECK_EXTS.has(ext) || path.basename(resolvedPath) === 'tsconfig.json') {
+    const tscBin = path.join(projectRoot, 'node_modules', '.bin', 'tsc');
+    if (fs.existsSync(tscBin)) {
+      try {
+        execFileSync(tscBin, ['--noEmit', '--pretty', 'false'], {
+          cwd: projectRoot,
+          stdio: 'pipe',
+          encoding: 'utf8',
+        });
+      } catch (err) {
+        const stdout = typeof err?.stdout === 'string' ? err.stdout : '';
+        const stderr = typeof err?.stderr === 'string' ? err.stderr : '';
+        const combinedOutput = [stdout, stderr].filter(Boolean).join('\n').trim();
+        issues.push(`TypeScript reported issues:\n${combinedOutput}`);
+      }
+    }
+  }
+
+  if (issues.length > 0) {
+    respond({
+      overwriteResult: `File saved and auto-formatted, but checks reported issues:\n\n${issues.join('\n\n')}`,
+    });
+    return;
   }
 
   respond({});
