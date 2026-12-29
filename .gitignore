@@ -41,3 +41,10 @@ example
 # generated native folders
 /ios
 /android
+
+# e2e test artifacts
+.e2e/
+# @generated expo skills start
+.agents/skills/e2e
+.claude/skills/e2e
+# @generated expo skills end
