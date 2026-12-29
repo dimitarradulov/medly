@@ -32,12 +32,16 @@
   },
   "devDependencies": {
     "@e2e-dev/mobile": "^0.13.1",
+    "@testing-library/react-native": "^14.2.0",
+    "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
     "e2e": "^0.26.1",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-prettier": "^5.5.7",
+    "jest": "~30.5.2",
+    "jest-expo": "~58.0.18",
     "prettier": "^3.10.3",
     "typescript": "~6.0.3"
   },
@@ -51,7 +55,23 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "test": "jest",
+    "test:watch": "jest --watchAll",
     "test:e2e": "e2e run"
+  },
+  "jest": {
+    "preset": "jest-expo",
+    "moduleNameMapper": {
+      "\\.css$": "<rootDir>/__mocks__/style-mock.js"
+    },
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "/tests/",
+      "/.e2e/"
+    ],
+    "transformIgnorePatterns": [
+      "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|standard-navigation)"
+    ]
   },
   "private": true
 }
