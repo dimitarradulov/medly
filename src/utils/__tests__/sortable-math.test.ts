@@ -1,4 +1,6 @@
 import {
+  applyDragRubberband,
+  computeDragBounds,
   computeSiblingShift,
   computeTargetDeltaY,
   computeTargetIndex,
@@ -46,5 +48,26 @@ describe('sortable-math', () => {
     expect(computeSiblingShift(1, 3, 1, 160, gap)).toBe(174);
     expect(computeSiblingShift(2, 3, 1, 160, gap)).toBe(174);
     expect(computeSiblingShift(3, 3, 1, 160, gap)).toBe(0);
+  });
+
+  it('computes drag bounds for first, middle, and last items', () => {
+    // totalHeight = 100 + 14 + 140 + 14 + 120 + 14 + 160 = 562
+    expect(computeDragBounds(0, heights, gap)).toEqual({ min: 0, max: 462 });
+    expect(computeDragBounds(1, heights, gap)).toEqual({ min: -114, max: 308 });
+    expect(computeDragBounds(3, heights, gap)).toEqual({ min: -402, max: 0 });
+  });
+
+  it('applies rubber-band resistance only outside bounds', () => {
+    expect(applyDragRubberband(50, 0, 200, 100)).toBe(50);
+    expect(applyDragRubberband(0, 0, 200, 100)).toBe(0);
+    expect(applyDragRubberband(200, 0, 200, 100)).toBe(200);
+
+    const belowMin = applyDragRubberband(-100, 0, 200, 100);
+    expect(belowMin).toBeLessThan(0);
+    expect(belowMin).toBeGreaterThan(-100);
+
+    const aboveMax = applyDragRubberband(300, 0, 200, 100);
+    expect(aboveMax).toBeGreaterThan(200);
+    expect(aboveMax).toBeLessThan(300);
   });
 });

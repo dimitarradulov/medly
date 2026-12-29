@@ -3,6 +3,8 @@ import type { LayoutChangeEvent } from 'react-native';
 import { usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
+  Extrapolation,
+  interpolate,
   ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
@@ -16,6 +18,8 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { DoctorCard } from '@/components/doctor-card';
 import type { Doctor } from '@/types/doctor';
 import {
+  applyDragRubberband,
+  computeDragBounds,
   computeSiblingShift,
   computeTargetDeltaY,
   computeTargetIndex,
@@ -33,9 +37,22 @@ const SETTLE_SPRING = {
 };
 
 const SIBLING_SPRING = {
-  duration: 300,
-  dampingRatio: 1,
+  duration: 280,
+  dampingRatio: 0.9,
   reduceMotion: ReduceMotion.System,
+};
+
+// Keep opacity cues gently animated under reduced motion; scale is gated explicitly below.
+const LIFT_IN_CONFIG = {
+  duration: 150,
+  easing: EASE_OUT,
+  reduceMotion: ReduceMotion.Never,
+};
+
+const LIFT_OUT_CONFIG = {
+  duration: 220,
+  easing: EASE_OUT,
+  reduceMotion: ReduceMotion.Never,
 };
 
 interface SortableDoctorRowProps {
@@ -44,6 +61,7 @@ interface SortableDoctorRowProps {
   activeIndex: SharedValue<number>;
   targetIndex: SharedValue<number>;
   dragTranslationY: SharedValue<number>;
+  liftProgress: SharedValue<number>;
   isSettling: SharedValue<boolean>;
   itemHeights: SharedValue<number[]>;
   reducedMotion: boolean;
@@ -57,6 +75,7 @@ function SortableDoctorRow({
   activeIndex,
   targetIndex,
   dragTranslationY,
+  liftProgress,
   isSettling,
   itemHeights,
   reducedMotion,
@@ -92,6 +111,7 @@ function SortableDoctorRow({
       activeIndex.set(index);
       targetIndex.set(index);
       dragTranslationY.set(0);
+      liftProgress.set(withTiming(1, LIFT_IN_CONFIG));
       scheduleOnRN(onSetScrollEnabled, false);
     },
     onUpdate: (event) => {
@@ -99,31 +119,33 @@ function SortableDoctorRow({
       if (activeIndex.get() !== index || isSettling.get()) {
         return;
       }
-      dragTranslationY.set(event.translationY);
-
       const heights = itemHeights.get();
       const activeHeight = heights[index] ?? DEFAULT_CARD_HEIGHT;
-      const draggedCenterY =
-        getSlotTop(index, heights, ITEM_GAP) + activeHeight / 2 + event.translationY;
+      const { min, max } = computeDragBounds(index, heights, ITEM_GAP);
+      const boundedY = applyDragRubberband(event.translationY, min, max, activeHeight);
+      dragTranslationY.set(boundedY);
+
+      const draggedCenterY = getSlotTop(index, heights, ITEM_GAP) + activeHeight / 2 + boundedY;
       const nextTarget = computeTargetIndex(index, draggedCenterY, heights, ITEM_GAP);
 
       if (nextTarget !== targetIndex.get()) {
         targetIndex.set(nextTarget);
       }
     },
-    onDeactivate: () => {
+    onDeactivate: (event) => {
       'worklet';
       if (activeIndex.get() !== index || isSettling.get()) {
         return;
       }
       isSettling.set(true);
+      liftProgress.set(withTiming(0, LIFT_OUT_CONFIG));
 
       const from = index;
       const to = targetIndex.get();
       const deltaY = computeTargetDeltaY(from, to, itemHeights.get(), ITEM_GAP);
 
       dragTranslationY.set(
-        withSpring(deltaY, SETTLE_SPRING, (finished) => {
+        withSpring(deltaY, { ...SETTLE_SPRING, velocity: event.velocityY }, (finished) => {
           'worklet';
           if (!finished) {
             return;
@@ -134,6 +156,7 @@ function SortableDoctorRow({
             activeIndex.set(-1);
             targetIndex.set(-1);
             dragTranslationY.set(0);
+            liftProgress.set(0);
             isSettling.set(false);
           }
         })
@@ -146,6 +169,7 @@ function SortableDoctorRow({
         activeIndex.set(-1);
         targetIndex.set(-1);
         dragTranslationY.set(0);
+        liftProgress.set(0);
       }
     },
   });
@@ -155,6 +179,7 @@ function SortableDoctorRow({
 
     if (active === -1) {
       return {
+        opacity: 1,
         zIndex: 0,
         elevation: 0,
         shadowColor: '#000000',
@@ -165,21 +190,21 @@ function SortableDoctorRow({
       };
     }
 
+    const lift = liftProgress.get();
+
     if (active === index) {
       return {
+        opacity: 1,
         zIndex: 100,
         elevation: 6,
         shadowColor: '#000000',
         shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: withTiming(0.14, { duration: 150, easing: EASE_OUT }),
+        shadowOpacity: interpolate(lift, [0, 1], [0, 0.18], Extrapolation.CLAMP),
         shadowRadius: 16,
         transform: [
           { translateY: dragTranslationY.get() },
           {
-            scale: withTiming(reducedMotion ? 1 : 1.02, {
-              duration: 150,
-              easing: EASE_OUT,
-            }),
+            scale: reducedMotion ? 1 : interpolate(lift, [0, 1], [1, 1.03], Extrapolation.CLAMP),
           },
         ],
       };
@@ -190,13 +215,19 @@ function SortableDoctorRow({
     const shift = computeSiblingShift(index, active, targetIndex.get(), activeHeight, ITEM_GAP);
 
     return {
+      opacity: interpolate(lift, [0, 1], [1, 0.86], Extrapolation.CLAMP),
       zIndex: 0,
       elevation: 0,
       shadowColor: '#000000',
       shadowOffset: { width: 0, height: 8 },
       shadowOpacity: 0,
       shadowRadius: 16,
-      transform: [{ translateY: withSpring(shift, SIBLING_SPRING) }, { scale: 1 }],
+      transform: [
+        { translateY: withSpring(shift, SIBLING_SPRING) },
+        {
+          scale: reducedMotion ? 1 : interpolate(lift, [0, 1], [1, 0.985], Extrapolation.CLAMP),
+        },
+      ],
     };
   }, [index, reducedMotion]);
 
@@ -219,6 +250,7 @@ export function SortableDoctorList({ doctors, onReorder }: SortableDoctorListPro
   const activeIndex = useSharedValue(-1);
   const targetIndex = useSharedValue(-1);
   const dragTranslationY = useSharedValue(0);
+  const liftProgress = useSharedValue(0);
   const isSettling = useSharedValue(false);
   const itemHeights = useSharedValue<number[]>(doctors.map(() => DEFAULT_CARD_HEIGHT));
 
@@ -229,6 +261,7 @@ export function SortableDoctorList({ doctors, onReorder }: SortableDoctorListPro
     activeIndex.set(-1);
     targetIndex.set(-1);
     dragTranslationY.set(0);
+    liftProgress.set(0);
     isSettling.set(false);
 
     const currentHeights = itemHeights.get();
@@ -246,6 +279,7 @@ export function SortableDoctorList({ doctors, onReorder }: SortableDoctorListPro
     activeIndex,
     targetIndex,
     dragTranslationY,
+    liftProgress,
     isSettling,
     itemHeights,
   ]);
@@ -270,6 +304,7 @@ export function SortableDoctorList({ doctors, onReorder }: SortableDoctorListPro
           activeIndex={activeIndex}
           targetIndex={targetIndex}
           dragTranslationY={dragTranslationY}
+          liftProgress={liftProgress}
           isSettling={isSettling}
           itemHeights={itemHeights}
           reducedMotion={reducedMotion}

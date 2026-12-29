@@ -81,3 +81,46 @@ export function computeSiblingShift(
 
   return 0;
 }
+
+export function rubberband(overshoot: number, dimension: number, constant: number = 0.55): number {
+  'worklet';
+  if (dimension <= 0) {
+    return 0;
+  }
+  return (overshoot * dimension * constant) / (dimension + constant * Math.abs(overshoot));
+}
+
+export function computeDragBounds(
+  activeIndex: number,
+  heights: number[],
+  gap: number = ITEM_GAP
+): { min: number; max: number } {
+  'worklet';
+  if (heights.length === 0) {
+    return { min: 0, max: 0 };
+  }
+  const slotTop = getSlotTop(activeIndex, heights, gap);
+  const activeHeight = heights[activeIndex] ?? DEFAULT_CARD_HEIGHT;
+  const lastIndex = heights.length - 1;
+  const totalHeight = getSlotTop(lastIndex, heights, gap) + heights[lastIndex];
+  return {
+    min: slotTop === 0 ? 0 : -slotTop,
+    max: totalHeight - activeHeight - slotTop,
+  };
+}
+
+export function applyDragRubberband(
+  translationY: number,
+  min: number,
+  max: number,
+  dimension: number
+): number {
+  'worklet';
+  if (translationY < min) {
+    return min + rubberband(translationY - min, dimension);
+  }
+  if (translationY > max) {
+    return max + rubberband(translationY - max, dimension);
+  }
+  return translationY;
+}
