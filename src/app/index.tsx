@@ -1,37 +1,37 @@
-import { FlashList } from '@shopify/flash-list';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { View, useColorScheme } from 'react-native';
+import { ScrollView, View, useColorScheme } from 'react-native';
 
-import { DoctorCard } from '@/components/doctor-card';
 import { EmptyDoctorsState } from '@/components/empty-doctors-state';
-import { MOCK_DOCTORS } from '@/data/mock-doctors';
-
-function ItemSeparator() {
-  return <View style={{ height: 14 }} />;
-}
+import { SortableDoctorList } from '@/components/sortable-doctor-list';
+import { useDoctors } from '@/hooks/use-doctors';
 
 export default function HomeScreen() {
   useColorScheme();
   const { empty } = useLocalSearchParams<{ empty?: string }>();
-  const doctors = empty === 'true' ? [] : MOCK_DOCTORS;
+  const { doctors, isLoaded, reorder } = useDoctors();
+
+  const showEmpty = empty === 'true' || (isLoaded && doctors.length === 0);
 
   return (
     <>
-      <FlashList
-        data={doctors}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <DoctorCard doctor={item} />}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 12,
-          paddingBottom: 32,
-          flexGrow: doctors.length === 0 ? 1 : undefined,
-        }}
-        ItemSeparatorComponent={ItemSeparator}
-        ListEmptyComponent={<EmptyDoctorsState />}
-        showsVerticalScrollIndicator={false}
-      />
+      {showEmpty ? (
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{
+            paddingHorizontal: 16,
+            paddingTop: 12,
+            paddingBottom: 32,
+            flexGrow: 1,
+          }}
+        >
+          <EmptyDoctorsState />
+        </ScrollView>
+      ) : !isLoaded ? (
+        <View style={{ flex: 1 }} />
+      ) : (
+        <SortableDoctorList doctors={doctors} onReorder={reorder} />
+      )}
       <Stack.Screen.Title large>Моите лекари</Stack.Screen.Title>
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button icon="plus" accessibilityLabel="Добави лекар" onPress={() => {}} />
