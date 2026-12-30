@@ -37,6 +37,10 @@ export default function RootLayout() {
               name="doctor/[id]"
               options={{ title: '', headerLargeTitleEnabled: false }}
             />
+            <Stack.Screen
+              name="edit-doctor/[id]"
+              options={{ title: 'Редактирай лекар', headerLargeTitleEnabled: false }}
+            />
           </Stack>
         </DoctorsProvider>
       </ThemeProvider>

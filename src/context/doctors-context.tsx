@@ -7,13 +7,15 @@ import {
   reorderDoctors,
   resetDoctors,
   saveDoctors,
+  updateDoctorInList,
 } from '@/storage/doctors-storage';
-import type { Doctor, NewDoctorInput } from '@/types/doctor';
+import type { Doctor, NewDoctorInput, UpdateDoctorInput } from '@/types/doctor';
 
 export interface DoctorsContextValue {
   doctors: Doctor[];
   isLoaded: boolean;
   addDoctor: (input: NewDoctorInput) => Doctor;
+  updateDoctor: (id: string, input: UpdateDoctorInput) => void;
   deleteDoctor: (id: string) => void;
   reorder: (fromIndex: number, toIndex: number) => void;
   reset: () => Promise<void>;
@@ -56,6 +58,16 @@ export function DoctorsProvider({ children }: DoctorsProviderProps) {
     return created;
   }, []);
 
+  const updateDoctor = useCallback((id: string, input: UpdateDoctorInput) => {
+    setDoctors((current) => {
+      const next = updateDoctorInList(current, id, input);
+      if (next !== current) {
+        void saveDoctors(next);
+      }
+      return next;
+    });
+  }, []);
+
   const deleteDoctor = useCallback((id: string) => {
     setDoctors((current) => {
       const next = removeDoctorFromList(current, id);
@@ -87,11 +99,12 @@ export function DoctorsProvider({ children }: DoctorsProviderProps) {
       doctors,
       isLoaded,
       addDoctor,
+      updateDoctor,
       deleteDoctor,
       reorder,
       reset,
     }),
-    [doctors, isLoaded, addDoctor, deleteDoctor, reorder, reset]
+    [doctors, isLoaded, addDoctor, updateDoctor, deleteDoctor, reorder, reset]
   );
 
   return <DoctorsContext.Provider value={value}>{children}</DoctorsContext.Provider>;

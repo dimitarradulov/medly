@@ -294,7 +294,9 @@ export default function DoctorDetailsScreen() {
         testID="doctor-details-edit-button"
         accessibilityRole="button"
         accessibilityLabel="Редактирай"
-        onPress={() => {}}
+        onPress={() =>
+          router.push({ pathname: '/edit-doctor/[id]', params: { id: activeDoctor.id } })
+        }
         style={({ pressed }) => ({
           marginTop: 24,
           backgroundColor: brand.accentSoft,

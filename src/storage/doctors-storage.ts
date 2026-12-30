@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { MOCK_DOCTORS } from '@/data/mock-doctors';
-import type { Doctor, NewDoctorInput } from '@/types/doctor';
+import type { Doctor, NewDoctorInput, UpdateDoctorInput } from '@/types/doctor';
 
 export const DOCTORS_STORAGE_KEY = 'medly:doctors:v1';
 
@@ -54,6 +54,34 @@ export function addDoctorToList(doctors: Doctor[], input: NewDoctorInput): Docto
     ...doctor,
     order: index,
   }));
+}
+
+export function updateDoctorInList(
+  doctors: Doctor[],
+  id: string,
+  input: UpdateDoctorInput
+): Doctor[] {
+  const index = doctors.findIndex((doctor) => doctor.id === id);
+  if (index === -1) {
+    return doctors;
+  }
+
+  const existing = doctors[index];
+  const updated: Doctor = {
+    ...existing,
+    name: input.name.trim(),
+    specialty: input.specialty.trim(),
+    isCustomSpecialty: input.isCustomSpecialty,
+    actionType: input.actionType,
+    actionValue: input.actionValue.trim(),
+    workingHours: normalizeOptionalField(input.workingHours),
+    address: normalizeOptionalField(input.address),
+    notes: normalizeOptionalField(input.notes),
+  };
+
+  const next = [...doctors];
+  next[index] = updated;
+  return next;
 }
 
 export function removeDoctorFromList(doctors: Doctor[], id: string): Doctor[] {

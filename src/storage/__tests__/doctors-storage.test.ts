@@ -9,6 +9,7 @@ import {
   reorderDoctors,
   saveDoctors,
   sortDoctorsByOrder,
+  updateDoctorInList,
 } from '@/storage/doctors-storage';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -131,6 +132,81 @@ describe('doctors-storage', () => {
       expect(loaded).toHaveLength(MOCK_DOCTORS.length + 1);
       expect(loaded[0].name).toBe('д-р Анна Николова');
       expect(loaded[0].order).toBe(0);
+    });
+  });
+
+  describe('updateDoctorInList', () => {
+    it('updates a non-first doctor, trims values, clears blank optional fields, and preserves metadata', () => {
+      const target = MOCK_DOCTORS[1];
+      const next = updateDoctorInList(MOCK_DOCTORS, target.id, {
+        name: '  д-р Елена Иванова  ',
+        specialty: ' Педиатър ',
+        isCustomSpecialty: false,
+        actionType: 'phone',
+        actionValue: ' +359 88 999 8888 ',
+        workingHours: '  Ср и Пет 10:00–16:00  ',
+        address: '   ',
+        notes: '',
+      });
+
+      expect(next).not.toBe(MOCK_DOCTORS);
+      expect(next[1]).toEqual({
+        id: target.id,
+        order: target.order,
+        createdAt: target.createdAt,
+        name: 'д-р Елена Иванова',
+        specialty: 'Педиатър',
+        isCustomSpecialty: false,
+        actionType: 'phone',
+        actionValue: '+359 88 999 8888',
+        workingHours: 'Ср и Пет 10:00–16:00',
+        address: undefined,
+        notes: undefined,
+      });
+      expect(next[0]).toBe(MOCK_DOCTORS[0]);
+      expect(next[2]).toBe(MOCK_DOCTORS[2]);
+      expect(MOCK_DOCTORS[1].name).toBe('д-р Елена Димитрова');
+    });
+
+    it('returns the original array reference when id does not exist', () => {
+      expect(
+        updateDoctorInList(MOCK_DOCTORS, 'missing-id', {
+          name: 'д-р Тест',
+          specialty: 'Кардиолог',
+          isCustomSpecialty: false,
+          actionType: 'phone',
+          actionValue: '+359888000000',
+        })
+      ).toBe(MOCK_DOCTORS);
+    });
+
+    it('persists updated doctor fields via saveDoctors and loadDoctors', async () => {
+      const next = updateDoctorInList(MOCK_DOCTORS, '2', {
+        name: 'д-р Елена Петрова',
+        specialty: 'Спортна медицина',
+        isCustomSpecialty: true,
+        actionType: 'website',
+        actionValue: 'https://updated-clinic.bg',
+        workingHours: 'Вт 09:00–14:00',
+        address: 'бул. „Цар Освободител“ 10',
+        notes: 'Нова бележка',
+      });
+
+      await saveDoctors(next);
+      const loaded = await loadDoctors();
+
+      expect(loaded[1]).toMatchObject({
+        id: '2',
+        order: 1,
+        name: 'д-р Елена Петрова',
+        specialty: 'Спортна медицина',
+        isCustomSpecialty: true,
+        actionType: 'website',
+        actionValue: 'https://updated-clinic.bg',
+        workingHours: 'Вт 09:00–14:00',
+        address: 'бул. „Цар Освободител“ 10',
+        notes: 'Нова бележка',
+      });
     });
   });
 
