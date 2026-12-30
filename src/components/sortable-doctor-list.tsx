@@ -67,6 +67,7 @@ interface SortableDoctorRowProps {
   reducedMotion: boolean;
   onSetScrollEnabled: (enabled: boolean) => void;
   onReorder: (fromIndex: number, toIndex: number) => void;
+  onDoctorPress?: (doctor: Doctor) => void;
 }
 
 function SortableDoctorRow({
@@ -81,6 +82,7 @@ function SortableDoctorRow({
   reducedMotion,
   onSetScrollEnabled,
   onReorder,
+  onDoctorPress,
 }: SortableDoctorRowProps) {
   const handleLayout = useCallback(
     (event: LayoutChangeEvent) => {
@@ -233,7 +235,11 @@ function SortableDoctorRow({
 
   return (
     <Animated.View onLayout={handleLayout} style={animatedStyle}>
-      <DoctorCard doctor={doctor} dragGesture={dragGesture} />
+      <DoctorCard
+        doctor={doctor}
+        onPress={onDoctorPress ? () => onDoctorPress(doctor) : undefined}
+        dragGesture={dragGesture}
+      />
     </Animated.View>
   );
 }
@@ -241,9 +247,10 @@ function SortableDoctorRow({
 export interface SortableDoctorListProps {
   doctors: Doctor[];
   onReorder: (fromIndex: number, toIndex: number) => void;
+  onDoctorPress?: (doctor: Doctor) => void;
 }
 
-export function SortableDoctorList({ doctors, onReorder }: SortableDoctorListProps) {
+export function SortableDoctorList({ doctors, onReorder, onDoctorPress }: SortableDoctorListProps) {
   const [scrollEnabled, setScrollEnabled] = useState(true);
   const reducedMotion = useReducedMotion();
 
@@ -310,6 +317,7 @@ export function SortableDoctorList({ doctors, onReorder }: SortableDoctorListPro
           reducedMotion={reducedMotion}
           onSetScrollEnabled={setScrollEnabled}
           onReorder={onReorder}
+          onDoctorPress={onDoctorPress}
         />
       ))}
     </Animated.ScrollView>

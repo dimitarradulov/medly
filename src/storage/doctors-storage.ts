@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { MOCK_DOCTORS } from '@/data/mock-doctors';
-import type { Doctor } from '@/types/doctor';
+import type { Doctor, NewDoctorInput } from '@/types/doctor';
 
 export const DOCTORS_STORAGE_KEY = 'medly:doctors:v1';
 
@@ -25,6 +25,32 @@ export function reorderDoctors(doctors: Doctor[], fromIndex: number, toIndex: nu
   next.splice(toIndex, 0, moved);
 
   return next.map((doctor, index) => ({
+    ...doctor,
+    order: index,
+  }));
+}
+
+function normalizeOptionalField(value?: string): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+export function addDoctorToList(doctors: Doctor[], input: NewDoctorInput): Doctor[] {
+  const newDoctor: Doctor = {
+    id: `doctor-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    name: input.name.trim(),
+    specialty: input.specialty.trim(),
+    isCustomSpecialty: input.isCustomSpecialty,
+    actionType: input.actionType,
+    actionValue: input.actionValue.trim(),
+    workingHours: normalizeOptionalField(input.workingHours),
+    address: normalizeOptionalField(input.address),
+    notes: normalizeOptionalField(input.notes),
+    order: 0,
+    createdAt: Date.now(),
+  };
+
+  return [newDoctor, ...doctors].map((doctor, index) => ({
     ...doctor,
     order: index,
   }));
@@ -67,4 +93,9 @@ export async function saveDoctors(doctors: Doctor[]): Promise<void> {
     order: index,
   }));
   await AsyncStorage.setItem(DOCTORS_STORAGE_KEY, JSON.stringify(normalized));
+}
+
+export async function resetDoctors(): Promise<Doctor[]> {
+  await AsyncStorage.removeItem(DOCTORS_STORAGE_KEY);
+  return sortDoctorsByOrder(MOCK_DOCTORS);
 }

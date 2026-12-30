@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { MOCK_DOCTORS } from '@/data/mock-doctors';
 import {
+  addDoctorToList,
   DOCTORS_STORAGE_KEY,
   loadDoctors,
   reorderDoctors,
@@ -81,6 +82,54 @@ describe('doctors-storage', () => {
       const loaded = await loadDoctors();
 
       expect(loaded.map((d) => d.id)).toEqual(MOCK_DOCTORS.map((d) => d.id));
+    });
+  });
+
+  describe('addDoctorToList', () => {
+    it('prepends the new doctor at order 0 and shifts existing doctors', () => {
+      const next = addDoctorToList(MOCK_DOCTORS, {
+        name: '  д-р Георги Тодоров  ',
+        specialty: ' Педиатър ',
+        isCustomSpecialty: false,
+        actionType: 'phone',
+        actionValue: ' +359 88 123 4567 ',
+        workingHours: '  Пон–Пет 09:00–17:00  ',
+        address: '   ',
+        notes: '',
+      });
+
+      expect(next).toHaveLength(MOCK_DOCTORS.length + 1);
+      expect(next[0]).toMatchObject({
+        name: 'д-р Георги Тодоров',
+        specialty: 'Педиатър',
+        isCustomSpecialty: false,
+        actionType: 'phone',
+        actionValue: '+359 88 123 4567',
+        workingHours: 'Пон–Пет 09:00–17:00',
+        address: undefined,
+        notes: undefined,
+        order: 0,
+      });
+      expect(next[0].id).toMatch(/^doctor-\d+-[a-z0-9]+$/);
+      expect(next.slice(1).map((d) => d.id)).toEqual(MOCK_DOCTORS.map((d) => d.id));
+      expect(next.map((d) => d.order)).toEqual([0, 1, 2, 3, 4, 5]);
+    });
+
+    it('persists newly added doctors via saveDoctors and loadDoctors', async () => {
+      const next = addDoctorToList(MOCK_DOCTORS, {
+        name: 'д-р Анна Николова',
+        specialty: 'Алерголог',
+        isCustomSpecialty: false,
+        actionType: 'website',
+        actionValue: 'https://clinic.bg',
+      });
+
+      await saveDoctors(next);
+      const loaded = await loadDoctors();
+
+      expect(loaded).toHaveLength(MOCK_DOCTORS.length + 1);
+      expect(loaded[0].name).toBe('д-р Анна Николова');
+      expect(loaded[0].order).toBe(0);
     });
   });
 });

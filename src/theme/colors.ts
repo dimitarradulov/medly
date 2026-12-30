@@ -47,6 +47,16 @@ export const colors = {
     android: Color.android.dynamic.primary,
     default: '#007aff',
   })!,
+  tertiarySystemFill: Platform.select({
+    ios: Color.ios.tertiarySystemFill,
+    android: Color.android.dynamic.surfaceContainerHighest,
+    default: '#eceef3',
+  })!,
+  systemRed: Platform.select({
+    ios: Color.ios.systemRed,
+    android: Color.android.dynamic.error,
+    default: '#dc2626',
+  })!,
 };
 
 const brandPalette = {

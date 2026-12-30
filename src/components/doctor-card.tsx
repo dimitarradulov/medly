@@ -1,25 +1,12 @@
-import type MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import type { SFSymbol } from 'expo-symbols';
-import type { ComponentProps } from 'react';
 import { Pressable, Text, View, useColorScheme } from 'react-native';
 import { GestureDetector, type PanGesture } from 'react-native-gesture-handler';
 
 import { DoctorAvatar } from '@/components/doctor-avatar';
 import { GlassSurface } from '@/components/glass-surface';
 import { PlatformIcon } from '@/components/platform-icon';
+import { ACTION_ICON_MAP } from '@/data/specialties';
 import { colors, useBrandColors } from '@/theme/colors';
-import type { ActionType, Doctor } from '@/types/doctor';
-
-const ACTION_ICON_MAP: Record<
-  ActionType,
-  { sf: SFSymbol; md: ComponentProps<typeof MaterialIcons>['name'] }
-> = {
-  website: { sf: 'globe', md: 'language' },
-  viber: { sf: 'message.fill', md: 'chat-bubble' },
-  whatsapp: { sf: 'bubble.left.and.bubble.right.fill', md: 'forum' },
-  superdoc: { sf: 'calendar', md: 'calendar-today' },
-  phone: { sf: 'phone.fill', md: 'phone' },
-};
+import type { Doctor } from '@/types/doctor';
 
 export interface DoctorCardProps {
   doctor: Doctor;

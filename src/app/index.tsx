@@ -1,4 +1,5 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams, useRootNavigationState } from 'expo-router';
+import { useEffect } from 'react';
 import { ScrollView, View, useColorScheme } from 'react-native';
 
 import { EmptyDoctorsState } from '@/components/empty-doctors-state';
@@ -7,8 +8,26 @@ import { useDoctors } from '@/hooks/use-doctors';
 
 export default function HomeScreen() {
   useColorScheme();
-  const { empty } = useLocalSearchParams<{ empty?: string }>();
-  const { doctors, isLoaded, reorder } = useDoctors();
+  const { empty, reset } = useLocalSearchParams<{ empty?: string; reset?: string }>();
+  const { doctors, isLoaded, reorder, reset: resetDoctorsList } = useDoctors();
+  const rootNavigationState = useRootNavigationState();
+
+  useEffect(() => {
+    if (reset !== 'true') {
+      return;
+    }
+
+    let cancelled = false;
+    void resetDoctorsList().then(() => {
+      if (!cancelled && rootNavigationState?.key) {
+        router.setParams({ reset: undefined });
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reset, resetDoctorsList, rootNavigationState?.key]);
 
   const showEmpty = empty === 'true' || (isLoaded && doctors.length === 0);
 
@@ -25,16 +44,26 @@ export default function HomeScreen() {
             flexGrow: 1,
           }}
         >
-          <EmptyDoctorsState />
+          <EmptyDoctorsState onAddPress={() => router.push('/add-doctor')} />
         </ScrollView>
       ) : !isLoaded ? (
         <View style={{ flex: 1 }} />
       ) : (
-        <SortableDoctorList doctors={doctors} onReorder={reorder} />
+        <SortableDoctorList
+          doctors={doctors}
+          onReorder={reorder}
+          onDoctorPress={(doctor) =>
+            router.push({ pathname: '/doctor/[id]', params: { id: doctor.id } })
+          }
+        />
       )}
       <Stack.Screen.Title large>Моите лекари</Stack.Screen.Title>
       <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button icon="plus" accessibilityLabel="Добави лекар" onPress={() => {}} />
+        <Stack.Toolbar.Button
+          icon="plus"
+          accessibilityLabel="Добави лекар"
+          onPress={() => router.push('/add-doctor')}
+        />
       </Stack.Toolbar>
     </>
   );

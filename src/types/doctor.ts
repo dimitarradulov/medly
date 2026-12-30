@@ -13,3 +13,5 @@ export interface Doctor {
   order: number;
   createdAt: number;
 }
+
+export type NewDoctorInput = Omit<Doctor, 'id' | 'order' | 'createdAt'>;
