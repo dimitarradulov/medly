@@ -5,6 +5,7 @@ import {
   addDoctorToList,
   DOCTORS_STORAGE_KEY,
   loadDoctors,
+  removeDoctorFromList,
   reorderDoctors,
   saveDoctors,
   sortDoctorsByOrder,
@@ -130,6 +131,31 @@ describe('doctors-storage', () => {
       expect(loaded).toHaveLength(MOCK_DOCTORS.length + 1);
       expect(loaded[0].name).toBe('д-р Анна Николова');
       expect(loaded[0].order).toBe(0);
+    });
+  });
+
+  describe('removeDoctorFromList', () => {
+    it('removes a non-first doctor without mutating input and normalizes order indices', () => {
+      const originalIds = MOCK_DOCTORS.map((d) => d.id);
+      const next = removeDoctorFromList(MOCK_DOCTORS, '2');
+
+      expect(next.map((d) => d.id)).toEqual(['1', '3', '4', '5']);
+      expect(next.map((d) => d.order)).toEqual([0, 1, 2, 3]);
+      expect(MOCK_DOCTORS.map((d) => d.id)).toEqual(originalIds);
+    });
+
+    it('returns the original array reference when id does not exist', () => {
+      expect(removeDoctorFromList(MOCK_DOCTORS, 'missing-id')).toBe(MOCK_DOCTORS);
+    });
+
+    it('removes the last remaining doctor and persists empty array instead of defaults', async () => {
+      const single = [MOCK_DOCTORS[0]];
+      const next = removeDoctorFromList(single, single[0].id);
+
+      expect(next).toEqual([]);
+      await saveDoctors(next);
+      const loaded = await loadDoctors();
+      expect(loaded).toEqual([]);
     });
   });
 });

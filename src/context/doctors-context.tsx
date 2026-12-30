@@ -3,6 +3,7 @@ import { createContext, useCallback, useEffect, useMemo, useState, type ReactNod
 import {
   addDoctorToList,
   loadDoctors,
+  removeDoctorFromList,
   reorderDoctors,
   resetDoctors,
   saveDoctors,
@@ -13,6 +14,7 @@ export interface DoctorsContextValue {
   doctors: Doctor[];
   isLoaded: boolean;
   addDoctor: (input: NewDoctorInput) => Doctor;
+  deleteDoctor: (id: string) => void;
   reorder: (fromIndex: number, toIndex: number) => void;
   reset: () => Promise<void>;
 }
@@ -54,6 +56,16 @@ export function DoctorsProvider({ children }: DoctorsProviderProps) {
     return created;
   }, []);
 
+  const deleteDoctor = useCallback((id: string) => {
+    setDoctors((current) => {
+      const next = removeDoctorFromList(current, id);
+      if (next !== current) {
+        void saveDoctors(next);
+      }
+      return next;
+    });
+  }, []);
+
   const reorder = useCallback((fromIndex: number, toIndex: number) => {
     setDoctors((current) => {
       const next = reorderDoctors(current, fromIndex, toIndex);
@@ -75,10 +87,11 @@ export function DoctorsProvider({ children }: DoctorsProviderProps) {
       doctors,
       isLoaded,
       addDoctor,
+      deleteDoctor,
       reorder,
       reset,
     }),
-    [doctors, isLoaded, addDoctor, reorder, reset]
+    [doctors, isLoaded, addDoctor, deleteDoctor, reorder, reset]
   );
 
   return <DoctorsContext.Provider value={value}>{children}</DoctorsContext.Provider>;

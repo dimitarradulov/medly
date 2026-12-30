@@ -56,6 +56,18 @@ export function addDoctorToList(doctors: Doctor[], input: NewDoctorInput): Docto
   }));
 }
 
+export function removeDoctorFromList(doctors: Doctor[], id: string): Doctor[] {
+  const next = doctors.filter((doctor) => doctor.id !== id);
+  if (next.length === doctors.length) {
+    return doctors;
+  }
+
+  return next.map((doctor, index) => ({
+    ...doctor,
+    order: index,
+  }));
+}
+
 function isValidDoctor(value: unknown): value is Doctor {
   if (typeof value !== 'object' || value === null) {
     return false;

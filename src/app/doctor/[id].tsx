@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, ScrollView, Text, View, useColorScheme } from 'react-native';
+import { useState } from 'react';
+import { Alert, Platform, Pressable, ScrollView, Text, View, useColorScheme } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DoctorAvatar } from '@/components/doctor-avatar';
@@ -8,6 +9,7 @@ import { PlatformIcon } from '@/components/platform-icon';
 import { ACTION_ICON_MAP } from '@/data/specialties';
 import { useDoctors } from '@/hooks/use-doctors';
 import { colors, useBrandColors } from '@/theme/colors';
+import type { Doctor } from '@/types/doctor';
 import { openDoctorAction, openDoctorAddress } from '@/utils/doctor-actions';
 
 export default function DoctorDetailsScreen() {
@@ -15,15 +17,17 @@ export default function DoctorDetailsScreen() {
   const brand = useBrandColors();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { doctors, isLoaded } = useDoctors();
+  const { doctors, isLoaded, deleteDoctor } = useDoctors();
+  const [deletingDoctor, setDeletingDoctor] = useState<Doctor | null>(null);
 
   if (!isLoaded) {
     return <View style={{ flex: 1 }} />;
   }
 
   const doctor = doctors.find((item) => item.id === id);
+  const activeDoctor = doctor ?? deletingDoctor;
 
-  if (!doctor) {
+  if (!activeDoctor) {
     return (
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
@@ -73,11 +77,42 @@ export default function DoctorDetailsScreen() {
     );
   }
 
-  const actionIcon = ACTION_ICON_MAP[doctor.actionType];
-  const workingHours = doctor.workingHours?.trim();
-  const address = doctor.address?.trim();
-  const notes = doctor.notes?.trim();
+  const actionIcon = ACTION_ICON_MAP[activeDoctor.actionType];
+  const workingHours = activeDoctor.workingHours?.trim();
+  const address = activeDoctor.address?.trim();
+  const notes = activeDoctor.notes?.trim();
   const hasDetails = Boolean(workingHours || address || notes);
+
+  const handleConfirmDelete = (target: Doctor) => {
+    setDeletingDoctor(target);
+    deleteDoctor(target.id);
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/');
+    }
+  };
+
+  const handleDeletePress = () => {
+    const title = 'Изтриване на лекар';
+    const message = `Сигурни ли сте, че искате да изтриете ${activeDoctor.name}?`;
+
+    if (Platform.OS === 'web') {
+      if (window.confirm(`${title}\n\n${message}`)) {
+        handleConfirmDelete(activeDoctor);
+      }
+      return;
+    }
+
+    Alert.alert(title, message, [
+      { text: 'Отказ', style: 'cancel' },
+      {
+        text: 'Изтрий',
+        style: 'destructive',
+        onPress: () => handleConfirmDelete(activeDoctor),
+      },
+    ]);
+  };
 
   return (
     <ScrollView
@@ -90,7 +125,7 @@ export default function DoctorDetailsScreen() {
       }}
     >
       <View style={{ alignItems: 'flex-start' }}>
-        <DoctorAvatar name={doctor.name} size="lg" />
+        <DoctorAvatar name={activeDoctor.name} size="lg" />
 
         <Text
           selectable
@@ -102,7 +137,7 @@ export default function DoctorDetailsScreen() {
             color: colors.label,
           }}
         >
-          {doctor.name}
+          {activeDoctor.name}
         </Text>
 
         <Text
@@ -114,15 +149,15 @@ export default function DoctorDetailsScreen() {
             color: brand.accent,
           }}
         >
-          {doctor.specialty}
+          {activeDoctor.specialty}
         </Text>
       </View>
 
       <Pressable
         testID="doctor-details-action-button"
         accessibilityRole="button"
-        accessibilityLabel={`Запази час при ${doctor.name}`}
-        onPress={() => void openDoctorAction(doctor)}
+        accessibilityLabel={`Запази час при ${activeDoctor.name}`}
+        onPress={() => void openDoctorAction(activeDoctor)}
         style={({ pressed }) => ({
           marginTop: 24,
           backgroundColor: brand.accent,
@@ -286,7 +321,7 @@ export default function DoctorDetailsScreen() {
         testID="doctor-details-delete-button"
         accessibilityRole="button"
         accessibilityLabel="Изтрий лекаря"
-        onPress={() => {}}
+        onPress={handleDeletePress}
         style={({ pressed }) => ({
           marginTop: 12,
           paddingVertical: 14,
